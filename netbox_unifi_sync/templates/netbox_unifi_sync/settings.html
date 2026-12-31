@@ -228,6 +228,15 @@
 
       <div class="col">
         <div class="form-check">
+          {{ form.sync_client_devices }}
+          <label class="form-check-label" for="{{ form.sync_client_devices.id_for_label }}">Sync client devices</label>
+          <div class="text-muted small">{{ form.sync_client_devices.help_text }}</div>
+          {% for e in form.sync_client_devices.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="form-check">
           {{ form.sync_client_ips }}
           <label class="form-check-label" for="{{ form.sync_client_ips.id_for_label }}">Sync client IPs</label>
           <div class="text-muted small">Create IPAddress entries for UniFi clients (tagged <em>unifi-client</em>).</div>

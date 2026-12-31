@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib3.exceptions import InsecureRequestWarning
 # Import the unifi module instead of defining the Unifi class
 from .sync import ipam as ipam_helpers
+from .sync.client_devices import sync_client_devices, is_client_serial
 from .sync import vrf as vrf_helpers
 from .sync.netbox_orm import build_netbox_orm_client
 from .sync.ipam import (
@@ -1607,6 +1608,20 @@ def sync_client_ips(nb, site_obj, nb_site, tenant):
         try:
             nb_ip = nb.ipam.ip_addresses.get(address=ip_with_mask)
             if nb_ip:
+                # When importing clients as devices, preserve manually curated
+                # addresses and never move an address assigned to another interface.
+                if _sync_option("SYNC_CLIENT_DEVICES", default=False):
+                    current_tags = [t.id for t in (nb_ip.tags or [])]
+                    current_id = getattr(nb_ip, "assigned_object_id", None)
+                    current_type = str(getattr(nb_ip, "assigned_object_type", "") or "")
+                    if client_tag.id not in current_tags or (
+                        current_id and (
+                            not interface or str(current_id) != str(interface.id)
+                            or current_type != _assignment_object_type(interface)
+                        )
+                    ):
+                        logger.debug("Preserving existing address %s during client inventory sync", ip_with_mask)
+                        continue
                 needs_update = False
                 if getattr(nb_ip, "description", None) != description:
                     nb_ip.description = description
@@ -1643,6 +1658,10 @@ def sync_client_ips(nb, site_obj, nb_site, tenant):
                     logger.info(f"Created client IP {ip_with_mask} for {hostname} ({mac_norm})")
         except Exception as e:
             logger.warning(f"Could not sync client IP {ip_with_mask} for {mac_norm}: {e}")
+
+    # Client inventory is intentionally non-destructive when stale cleanup is disabled.
+    if _sync_option("SYNC_CLIENT_DEVICES", default=False) and not _sync_option("SYNC_STALE_CLEANUP", default=True):
+        return
 
     # Cleanup: delete stale unifi-client tagged IPs that no longer have an active client
     try:
@@ -3350,6 +3369,20 @@ def process_device(unifi, nb, site, device, nb_ubiquity, tenant, unifi_device_ip
     except Exception as e:
         logger.exception(f"Failed to process device {get_device_name(device)} at site {site}: {e}")
 
+def sync_site_clients(nb, site_obj, nb_site, tenant, devices=()):
+    """Create client inventory before linking the existing IPAM records."""
+    if _sync_option("SYNC_CLIENT_DEVICES", default=False):
+        try:
+            sync_client_devices(nb, site_obj, nb_site, tenant, devices)
+        except Exception as e:
+            logger.warning("Failed to sync client devices at site %s: %s", nb_site.name, e)
+    if _sync_option("SYNC_CLIENT_IPS", default=False):
+        try:
+            sync_client_ips(nb, site_obj, nb_site, tenant)
+        except Exception as e:
+            logger.warning("Failed to sync client IPs at site %s: %s", nb_site.name, e)
+
+
 def process_site(unifi, nb, site_obj, site_display_name, nb_site, nb_ubiquity, tenant):
     """
     Process devices for a given site and add them to NetBox.
@@ -3371,13 +3404,6 @@ def process_site(unifi, nb, site_obj, site_display_name, nb_site, nb_ubiquity, t
                     sync_site_prefixes(nb, site_obj, nb_site, tenant, unifi=unifi)
                 except Exception as e:
                     logger.warning(f"Failed to sync prefixes for site {site_display_name}: {e}")
-
-            # Sync client IPs to NetBox IPAM
-            if os.getenv("SYNC_CLIENT_IPS", "false").strip().lower() in ("true", "1", "yes"):
-                try:
-                    sync_client_ips(nb, site_obj, nb_site, tenant)
-                except Exception as e:
-                    logger.warning(f"Failed to sync client IPs for site {site_display_name}: {e}")
 
             # Auto-discover DHCP ranges from UniFi network configs
             if os.getenv("DHCP_AUTO_DISCOVER", "true").strip().lower() in ("true", "1", "yes"):
@@ -3413,6 +3439,7 @@ def process_site(unifi, nb, site_obj, site_display_name, nb_site, nb_ubiquity, t
                     logger.warning(f"Failed to extract DHCP ranges for site {site_display_name}: {e}")
 
             if not _sync_option("SYNC_DEVICES", default=True):
+                sync_site_clients(nb, site_obj, nb_site, tenant)
                 if _sync_option("SYNC_WLANS", default=True):
                     try:
                         sync_site_wlans(nb, site_obj, nb_site, tenant)
@@ -3450,6 +3477,8 @@ def process_site(unifi, nb, site_obj, site_display_name, nb_site, nb_ubiquity, t
                         future.result()
                     except Exception as e:
                         logger.error(f"Error processing a device at site {site_display_name}: {e}")
+
+            sync_site_clients(nb, site_obj, nb_site, tenant, devices)
 
             # WLAN interface relationships require the AP radio interfaces to
             # exist, so link WLANs only after all site devices are processed.
@@ -3523,7 +3552,7 @@ def process_site(unifi, nb, site_obj, site_display_name, nb_site, nb_ubiquity, t
                     nb_devices_at_site = list(nb.dcim.devices.filter(site_id=nb_site.id, tenant_id=tenant.id))
                     stale_devices = []
                     for nb_dev in nb_devices_at_site:
-                        if nb_dev.serial and nb_dev.serial not in unifi_serials:
+                        if nb_dev.serial and not is_client_serial(nb_dev.serial) and nb_dev.serial not in unifi_serials:
                             stale_devices.append(nb_dev.name)
                     if stale_devices:
                         logger.info(
@@ -3638,6 +3667,8 @@ def cleanup_stale_devices(nb, nb_site, tenant, unifi_serials):
     nb_devices = list(nb.dcim.devices.filter(site_id=nb_site.id, tenant_id=tenant.id))
     deleted = 0
     for dev in nb_devices:
+        if is_client_serial(dev.serial):
+            continue
         serial = str(dev.serial or "").upper().replace(":", "")
         if not serial:
             continue

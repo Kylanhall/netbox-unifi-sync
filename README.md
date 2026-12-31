@@ -130,6 +130,7 @@ and [changelog](CHANGELOG.md).
 - **Security Appliance sync** — VLAN subinterfaces and gateway IPs created correctly, including Integration API controllers
 - **MAC address sync** — per-port MACs (Legacy API) or device base MAC on Port 1 (Integration API); NetBox 4.5 `MACAddress` model compatible
 - DHCP scope sync to NetBox IP Ranges
+- Optional client device inventory (generic device and MAC interface; see [configuration](docs/configuration.md)).
 - Client IP sync to NetBox IPAM with `unifi-client` tagging, stable MAC markers, descriptions, and interface assignment by MAC when NetBox has a matching DCIM or virtualization interface
 - NetBox Change Log support for global settings, controllers, and site mappings
 - UniFi auth via API key or legacy login (username/password + optional MFA)

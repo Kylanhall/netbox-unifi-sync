@@ -86,6 +86,7 @@ Note: local Integration API keys are required for Integration API mode.
 - `sync_wlans`
 - `sync_cables`
 - `sync_stale_cleanup`
+- `sync_client_devices` (opt-in, default false)
 - `sync_client_ips`
 - `cleanup_enabled`
 - `cleanup_grace_days`
@@ -97,6 +98,21 @@ clients. Synced IPs are tagged `unifi-client`, include a stable
 matching NetBox `dcim.Interface` or `virtualization.VMInterface` when the client
 MAC address exists on that interface. Integration API field names such as
 `macAddress`, `ipAddress`, `connectedAt`, and `lastSeenAt` are supported.
+
+`sync_client_devices` creates missing physical-client inventory independently of
+managed-device sync. Select **Sync client devices** in Global Settings and enable
+**Sync client IPs** as well to associate discovered IPs in the same run.
+New records use the generic Network Client role, an unclassified device type,
+and a single interface with the reported MAC. The NetBox serial field holds a
+synthetic `unifi-client:<MAC>` identity, not a hardware serial number. Existing
+MACs (including VM interfaces) and same-site name conflicts are skipped rather
+than overwritten. Known common VM MAC prefixes and VPN clients are excluded;
+unknown hypervisor MACs and changing private MACs cannot be identified reliably.
+Classify the imported devices manually. Client devices are excluded from stale
+device deletion. With client device import enabled, client IP sync also preserves
+untagged existing IPs and does not move addresses assigned to other interfaces;
+disable stale cleanup to retain previously imported client IPs. Physical
+cables and wireless associations are not inferred from client observations.
 
 ### IPAM and DHCP
 
@@ -231,6 +247,7 @@ The plugin maps UI state into these internal engine keys (for compatibility/debu
 | `SYNC_WLANS` | `sync_wlans` |
 | `SYNC_CABLES` | `sync_cables` |
 | `SYNC_STALE_CLEANUP` | `sync_stale_cleanup` |
+| `SYNC_CLIENT_DEVICES` | `sync_client_devices` |
 | `SYNC_CLIENT_IPS` | `sync_client_ips` |
 | `SYNC_PREFIXES` | `sync_prefixes` (default `true`) |
 | `SYNC_DHCP_RANGES` | `sync_dhcp_ranges` (default `true`) |
@@ -259,7 +276,7 @@ These are valid in `PLUGINS_CONFIG["netbox_unifi_sync"]` when you need preseed d
 - `asset_tag_enabled`, `asset_tag_patterns`, `asset_tag_uppercase`
 - `sync_devices`, `sync_interfaces`, `sync_radio_interfaces`, `sync_gateway_interfaces`, `sync_primary_ips`
 - `sync_device_status`, `sync_device_custom_fields`, `sync_vlans`, `sync_wlans`, `sync_cables`
-- `sync_stale_cleanup`, `sync_client_ips`
+- `sync_stale_cleanup`, `sync_client_devices`, `sync_client_ips`
 - `dhcp_auto_discover`, `dhcp_ranges`, `sync_dhcp_ranges`, `default_gateway`, `default_dns`
 - `netbox_device_status`, `sync_prefixes`
 - `cleanup_enabled`, `cleanup_grace_days`

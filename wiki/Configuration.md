@@ -32,6 +32,7 @@ Settings lets you choose which UniFi domains are synced:
 - devices, interfaces, AP radios, gateway interfaces, primary IPs
 - device status and UniFi custom metadata
 - VLANs, prefixes, WLANs, cables, DHCP ranges
+- client devices (`sync_client_devices`, opt-in; see [configuration reference](../docs/configuration.md))
 - client IPs (`sync_client_ips`)
 - stale cleanup and scheduled sync
 

@@ -24,6 +24,7 @@ def test_plugin_settings_to_env_maps_core_values(monkeypatch):
         "netbox_roles": {"WIRELESS": "Wireless AP"},
         "unifi_site_mappings": {"Default": "HQ"},
         "sync_devices": False,
+        "sync_client_devices": True,
         "sync_interfaces": True,
         "sync_radio_interfaces": False,
         "sync_gateway_interfaces": False,
@@ -42,6 +43,7 @@ def test_plugin_settings_to_env_maps_core_values(monkeypatch):
     assert env["NETBOX_ROLES"] == '{"WIRELESS": "Wireless AP"}'
     assert env["UNIFI_SITE_MAPPINGS"] == '{"Default": "HQ"}'
     assert env["SYNC_DEVICES"] == "false"
+    assert env["SYNC_CLIENT_DEVICES"] == "true"
     assert env["SYNC_INTERVAL"] == "0"
     assert env["SYNC_INTERFACES"] == "true"
     assert env["SYNC_RADIO_INTERFACES"] == "false"

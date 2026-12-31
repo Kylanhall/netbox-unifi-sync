@@ -97,6 +97,10 @@ class GlobalSyncSettings(_ChangeLoggingMixin, models.Model):
     sync_wlans = models.BooleanField(default=True)
     sync_cables = models.BooleanField(default=True)
     sync_stale_cleanup = models.BooleanField(default=True)
+    sync_client_devices = models.BooleanField(
+        default=False,
+        help_text="Create inventory records and network interfaces for discovered physical clients.",
+    )
     sync_client_ips = models.BooleanField(
         default=False,
         help_text=(
